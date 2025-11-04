@@ -1,0 +1,180 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ store.name }} - Marketplace{% endblock %}
+
+{% block extra_css %}
+<style>
+    .menu-item {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 15px;
+        border-bottom: 1px solid #e5e7eb;
+    }
+    
+    .menu-item:last-child {
+        border-bottom: none;
+    }
+    
+    .menu-item-info h4 {
+        font-size: 18px;
+        margin-bottom: 5px;
+    }
+    
+    .menu-item-info p {
+        color: #6b7280;
+        font-size: 14px;
+    }
+    
+    .menu-item-price {
+        font-size: 20px;
+        font-weight: 600;
+        color: #2563eb;
+        margin-right: 15px;
+    }
+    
+    .quantity-control {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    
+    .quantity-btn {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        border: 2px solid #2563eb;
+        background: white;
+        color: #2563eb;
+        font-size: 18px;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    
+    .quantity-btn:hover {
+        background: #2563eb;
+        color: white;
+    }
+    
+    .cart-badge {
+        position: fixed;
+        bottom: 20px;
+        right: 20px;
+        background: #2563eb;
+        color: white;
+        padding: 15px 25px;
+        border-radius: 50px;
+        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.4);
+        cursor: pointer;
+        font-weight: 600;
+        z-index: 100;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="card" style="margin-bottom: 20px;">
+    <h2 style="font-size: 28px; margin-bottom: 10px;">{{ store.name }}</h2>
+    <p style="color: #6b7280;">{{ store.description }}</p>
+    {% if store.location %}
+    <p style="font-size: 14px; color: #9ca3af; margin-top: 10px;">📍 {{ store.location }}</p>
+    {% endif %}
+</div>
+
+<div class="card">
+    <h3 style="font-size: 24px; margin-bottom: 20px;">Menu</h3>
+    
+    {% if menu_items %}
+    <div id="menu-list">
+        {% for item in menu_items %}
+        <div class="menu-item" data-item-id="{{ item.id }}" data-item-name="{{ item.name }}" data-item-price="{{ item.price }}">
+            <div class="menu-item-info">
+                <h4>{{ item.name }}</h4>
+                <p>{{ item.description }}</p>
+            </div>
+            <div style="display: flex; align-items: center;">
+                <div class="menu-item-price">₹{{ item.price }}</div>
+                <div class="quantity-control">
+                    <button class="quantity-btn" onclick="updateQuantity({{ item.id }}, -1)">−</button>
+                    <span id="qty-{{ item.id }}" style="min-width: 30px; text-align: center; font-weight: 600;">0</span>
+                    <button class="quantity-btn" onclick="updateQuantity({{ item.id }}, 1)">+</button>
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+    {% else %}
+    <p style="text-align: center; color: #6b7280;">No items available</p>
+    {% endif %}
+</div>
+
+<div id="cart-badge" class="cart-badge" style="display: none;" onclick="goToCart()">
+    🛒 <span id="cart-count">0</span> items - ₹<span id="cart-total">0</span>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let cart = JSON.parse(localStorage.getItem('cart') || '{}');
+const storeId = {{ store.id }};
+
+// Initialize quantities from cart
+Object.keys(cart).forEach(itemId => {
+    const qtyEl = document.getElementById('qty-' + itemId);
+    if (qtyEl && cart[itemId].storeId === storeId) {
+        qtyEl.textContent = cart[itemId].quantity;
+    }
+});
+
+function updateQuantity(itemId, change) {
+    const itemEl = document.querySelector(`[data-item-id="${itemId}"]`);
+    const itemName = itemEl.dataset.itemName;
+    const itemPrice = parseFloat(itemEl.dataset.itemPrice);
+    const qtyEl = document.getElementById('qty-' + itemId);
+    
+    let currentQty = parseInt(qtyEl.textContent);
+    let newQty = Math.max(0, currentQty + change);
+    
+    if (newQty === 0) {
+        delete cart[itemId];
+    } else {
+        cart[itemId] = {
+            id: itemId,
+            name: itemName,
+            price: itemPrice,
+            quantity: newQty,
+            storeId: storeId
+        };
+    }
+    
+    qtyEl.textContent = newQty;
+    localStorage.setItem('cart', JSON.stringify(cart));
+    updateCartBadge();
+}
+
+function updateCartBadge() {
+    const storeItems = Object.values(cart).filter(item => item.storeId === storeId);
+    const totalItems = storeItems.reduce((sum, item) => sum + item.quantity, 0);
+    const totalPrice = storeItems.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+    
+    const badge = document.getElementById('cart-badge');
+    
+    if (totalItems > 0) {
+        badge.style.display = 'block';
+        document.getElementById('cart-count').textContent = totalItems;
+        document.getElementById('cart-total').textContent = totalPrice.toFixed(2);
+    } else {
+        badge.style.display = 'none';
+    }
+}
+
+function goToCart() {
+    localStorage.setItem('currentStoreId', storeId);
+    window.location.href = '/cart/';
+}
+
+updateCartBadge();
+</script>
+{% endblock %}

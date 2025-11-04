@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+
+{% block title %}Register Your Store - Marketplace{% endblock %}
+
+{% block content %}
+<div class="card" style="max-width: 600px; margin: 30px auto;">
+    <h2 style="font-size: 28px; margin-bottom: 10px; text-align: center;">Register Your Store</h2>
+    <p style="text-align: center; color: #6b7280; margin-bottom: 30px;">
+        Start accepting orders in minutes
+    </p>
+    
+    <form method="POST">
+        {% csrf_token %}
+        
+        <h3 style="font-size: 20px; margin-bottom: 20px;">Store Information</h3>
+        
+        <div class="form-group">
+            <label>Store Name *</label>
+            <input type="text" name="store_name" required>
+        </div>
+        
+        <div class="form-group">
+            <label>Description</label>
+            <textarea name="description" rows="3" placeholder="Tell customers about your store"></textarea>
+        </div>
+        
+        <div class="form-group">
+            <label>Location</label>
+            <input type="text" name="location" placeholder="e.g., Building A, Ground Floor">
+        </div>
+        
+        <h3 style="font-size: 20px; margin: 30px 0 20px;">Account Credentials</h3>
+        
+        <div class="form-group">
+            <label>Username *</label>
+            <input type="text" name="username" required>
+        </div>
+        
+        <div class="form-group">
+            <label>Password *</label>
+            <input type="password" name="password" required minlength="6">
+            <small style="color: #6b7280; display: block; margin-top: 5px;">
+                Minimum 6 characters
+            </small>
+        </div>
+        
+        <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 20px;">
+            Create Store
+        </button>
+    </form>
+    
+    <div style="text-align: center; margin-top: 30px;">
+        <p style="color: #6b7280;">Already have an account?</p>
+        <a href="/staff/login/" style="color: #2563eb;">Login here</a>
+    </div>
+</div>
+{% endblock %}

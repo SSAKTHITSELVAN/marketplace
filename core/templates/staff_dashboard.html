@@ -1,0 +1,300 @@
+{% extends 'base.html' %}
+
+{% block title %}Staff Dashboard - {{ store.name }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .order-card {
+        border-left: 4px solid #2563eb;
+        margin-bottom: 15px;
+    }
+    
+    .order-card.paid {
+        border-left-color: #f59e0b;
+    }
+    
+    .order-card.ready {
+        border-left-color: #10b981;
+    }
+    
+    .order-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 15px;
+    }
+    
+    .action-buttons {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+    
+    .action-buttons button {
+        flex: 1;
+        min-width: 120px;
+    }
+    
+    #video-preview {
+        width: 100%;
+        max-width: 400px;
+        border-radius: 8px;
+    }
+    
+    .scan-result {
+        margin-top: 20px;
+        padding: 20px;
+        border-radius: 8px;
+        text-align: center;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
+    <h2 style="font-size: 28px;">{{ store.name }} Dashboard</h2>
+    <a href="/staff/logout/" class="btn btn-secondary">Logout</a>
+</div>
+
+<div class="grid grid-2">
+    <div>
+        <div class="card">
+            <h3 style="font-size: 20px; margin-bottom: 20px;">Active Orders</h3>
+            
+            <div style="margin-bottom: 20px;">
+                <button onclick="refreshOrders()" class="btn btn-primary">🔄 Refresh</button>
+                <button onclick="showScanner()" class="btn btn-success">📷 Scan QR</button>
+            </div>
+            
+            <div id="orders-container">
+                {% for order in orders %}
+                <div class="card order-card {{ order.status }}" data-order-id="{{ order.id }}">
+                    <div class="order-header">
+                        <div>
+                            <h4 style="font-size: 18px; margin-bottom: 5px;">Order #{{ order.id }}</h4>
+                            <p style="color: #6b7280; font-size: 14px;">{{ order.customer_name }} • {{ order.customer_phone }}</p>
+                        </div>
+                        <span class="badge 
+                            {% if order.status == 'paid' %}badge-warning
+                            {% elif order.status == 'ready' %}badge-success
+                            {% else %}badge-info{% endif %}">
+                            {{ order.get_status_display }}
+                        </span>
+                    </div>
+                    
+                    <div style="background: #f9fafb; padding: 10px; border-radius: 6px; margin-bottom: 15px;">
+                        <strong>Pickup Time:</strong> {{ order.scheduled_pickup_time|date:"g:i A" }}
+                        {% if not order.pickup_approved %}
+                        <span style="color: #f59e0b; font-size: 12px;">• Pending approval</span>
+                        {% endif %}
+                    </div>
+                    
+                    <div style="margin-bottom: 15px;">
+                        {% for item in order.items.all %}
+                        <div style="font-size: 14px; padding: 5px 0;">
+                            {{ item.menu_item.name }} × {{ item.quantity }}
+                        </div>
+                        {% endfor %}
+                        <div style="font-weight: 600; margin-top: 10px; font-size: 16px;">
+                            Total: ₹{{ order.total_amount }}
+                        </div>
+                    </div>
+                    
+                    <div class="action-buttons">
+                        {% if order.status == 'paid' %}
+                        <button onclick="updateStatus({{ order.id }}, 'pending_pickup')" class="btn btn-success">
+                            Approve
+                        </button>
+                        {% endif %}
+                        
+                        {% if order.status == 'pending_pickup' %}
+                        <button onclick="updateStatus({{ order.id }}, 'ready')" class="btn btn-success">
+                            Mark Ready
+                        </button>
+                        {% endif %}
+                        
+                        <button onclick="updateStatus({{ order.id }}, 'cancelled')" class="btn btn-danger">
+                            Cancel
+                        </button>
+                    </div>
+                </div>
+                {% empty %}
+                <p style="text-align: center; color: #6b7280;">No active orders</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+    
+    <div>
+        <div class="card" id="scanner-card" style="display: none;">
+            <h3 style="font-size: 20px; margin-bottom: 20px;">Scan QR Code</h3>
+            
+            <div style="text-align: center;">
+                <video id="video-preview" autoplay></video>
+                <canvas id="canvas" style="display: none;"></canvas>
+                
+                <div style="margin-top: 20px;">
+                    <button onclick="stopScanner()" class="btn btn-secondary">Close Scanner</button>
+                </div>
+                
+                <div id="scan-result"></div>
+            </div>
+        </div>
+        
+        <div class="card">
+            <h3 style="font-size: 20px; margin-bottom: 20px;">Quick Stats</h3>
+            <div style="display: grid; gap: 15px;">
+                <div style="padding: 15px; background: #fef3c7; border-radius: 8px;">
+                    <div style="font-size: 32px; font-weight: 600; color: #92400e;">
+                        {{ orders|length }}
+                    </div>
+                    <div style="color: #92400e;">Active Orders</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<script>
+let video, canvas, ctx;
+let scanning = false;
+
+function showScanner() {
+    document.getElementById('scanner-card').style.display = 'block';
+    startScanner();
+}
+
+function stopScanner() {
+    scanning = false;
+    document.getElementById('scanner-card').style.display = 'none';
+    
+    if (video && video.srcObject) {
+        video.srcObject.getTracks().forEach(track => track.stop());
+    }
+}
+
+async function startScanner() {
+    video = document.getElementById('video-preview');
+    canvas = document.getElementById('canvas');
+    ctx = canvas.getContext('2d');
+    
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia({ 
+            video: { facingMode: 'environment' } 
+        });
+        video.srcObject = stream;
+        scanning = true;
+        requestAnimationFrame(scanFrame);
+    } catch (error) {
+        alert('Camera access denied: ' + error.message);
+    }
+}
+
+function scanFrame() {
+    if (!scanning) return;
+    
+    if (video.readyState === video.HAVE_ENOUGH_DATA) {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        
+        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const code = jsQR(imageData.data, imageData.width, imageData.height);
+        
+        if (code) {
+            processQRCode(code.data);
+            return;
+        }
+    }
+    
+    requestAnimationFrame(scanFrame);
+}
+
+async function processQRCode(data) {
+    scanning = false;
+    
+    try {
+        const qrData = JSON.parse(data);
+        
+        const response = await fetch('/staff/api/scan-qr/', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: JSON.stringify({ qr_data: data })
+        });
+        
+        const result = await response.json();
+        const resultDiv = document.getElementById('scan-result');
+        
+        if (result.success) {
+            resultDiv.innerHTML = `
+                <div class="scan-result" style="background: #d1fae5; color: #065f46;">
+                    <div style="font-size: 48px; margin-bottom: 10px;">✅</div>
+                    <h3>Order Collected!</h3>
+                    <p>Order #${result.order_id}</p>
+                    <p>${result.customer_name}</p>
+                </div>
+            `;
+            
+            setTimeout(() => {
+                stopScanner();
+                refreshOrders();
+            }, 3000);
+        } else {
+            resultDiv.innerHTML = `
+                <div class="scan-result" style="background: #fee2e2; color: #991b1b;">
+                    <div style="font-size: 48px; margin-bottom: 10px;">❌</div>
+                    <h3>Error</h3>
+                    <p>${result.error}</p>
+                </div>
+            `;
+            
+            setTimeout(() => {
+                resultDiv.innerHTML = '';
+                scanning = true;
+                requestAnimationFrame(scanFrame);
+            }, 3000);
+        }
+    } catch (error) {
+        alert('Invalid QR code');
+        scanning = true;
+        requestAnimationFrame(scanFrame);
+    }
+}
+
+async function updateStatus(orderId, status) {
+    try {
+        const response = await fetch(`/staff/api/update-order/${orderId}/`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRFToken': '{{ csrf_token }}'
+            },
+            body: JSON.stringify({ status })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            refreshOrders();
+        } else {
+            alert('Error: ' + data.error);
+        }
+    } catch (error) {
+        alert('Error: ' + error.message);
+    }
+}
+
+function refreshOrders() {
+    location.reload();
+}
+
+// Auto-refresh every 30 seconds
+setInterval(refreshOrders, 30000);
+</script>
+{% endblock %}

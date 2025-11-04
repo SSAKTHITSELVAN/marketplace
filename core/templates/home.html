@@ -1,0 +1,34 @@
+{% extends 'base.html' %}
+
+{% block title %}Browse Stores - Marketplace{% endblock %}
+
+{% block content %}
+<div style="text-align: center; margin-bottom: 30px;">
+    <h2 style="font-size: 32px; margin-bottom: 10px;">Welcome to Marketplace</h2>
+    <p style="color: #6b7280;">Browse stores and order food for pickup</p>
+</div>
+
+{% if stores %}
+<div class="grid grid-2">
+    {% for store in stores %}
+    <div class="card" style="cursor: pointer;" onclick="location.href='/store/{{ store.id }}/'">
+        <h3 style="font-size: 24px; margin-bottom: 10px;">{{ store.name }}</h3>
+        <p style="color: #6b7280; margin-bottom: 15px;">{{ store.description|default:"No description" }}</p>
+        {% if store.location %}
+        <p style="font-size: 14px; color: #9ca3af; margin-bottom: 15px;">📍 {{ store.location }}</p>
+        {% endif %}
+        <a href="/store/{{ store.id }}/" class="btn btn-primary" style="width: 100%;">View Menu</a>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="card" style="text-align: center;">
+    <p>No stores available yet.</p>
+    <a href="/onboard/" class="btn btn-primary" style="margin-top: 20px;">Register Your Store</a>
+</div>
+{% endif %}
+
+<div style="margin-top: 40px; text-align: center;">
+    <a href="/onboard/" class="btn btn-secondary">Want to list your store? Register here</a>
+</div>
+{% endblock %}
